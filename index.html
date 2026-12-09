@@ -1689,6 +1689,60 @@ body.at-intro .stick { display: none; }
     sign.position.set(sx, 1.12, sz); sign.lookAt(p.x - t.x * 2, 1.12, p.z - t.z * 2); sign.rotation.z += (R() - .5) * .08; sign.userData.i = i; scene.add(sign);
     plants.push({ i: i, mesh: mesh, sign: sign, x: px, z: pz, stand: new THREE.Vector3(p.x, 0, p.z), u: u, a: 0, v: 0, ph: R() * 6, pop: 0, open: opened.indexOf(i) > -1, cv: {} });
   }
+  /* ---------- a little extra magic at the end of the path ---------- */
+  (function () {
+    var glow = canvasTex(radial(64, 'rgba(255,255,255,1)', 'rgba(255,255,255,0)'));
+    // two slim poles either side of the 17, and strings of bulbs: pole to pole over the 17, then on to the tree
+    var poleMat = new THREE.MeshPhongMaterial({ color: 0xFFF4E6, shininess: 40 });
+    var A = new THREE.Vector3(-4.3, 6.1, -43.6), B = new THREE.Vector3(4.4, 6.1, -43.9), T = new THREE.Vector3(7.0, 4.9, -43.3);
+    [A, B].forEach(function (p, k) {
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, p.y, 10), poleMat); pole.position.set(p.x, p.y / 2, p.z); scene.add(pole);
+      var wreath = new THREE.Mesh(new THREE.IcosahedronGeometry(.32, 1), lam(k ? 0xF7C6D9 : 0xC9B2F0)); wreath.position.set(p.x, p.y + .12, p.z); scene.add(wreath);
+      blob(p.x, p.z, .6);
+    });
+    var bulbs = [], bcol = [], wire = [];
+    function swag(a, b, sag, n) {
+      for (var i = 0; i <= n; i++) {
+        var t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t - Math.sin(Math.PI * t) * sag, z = a.z + (b.z - a.z) * t;
+        wire.push(x, y, z); if (i > 0 && i < n) { bulbs.push(x, y - .08, z); var c = new THREE.Color(i % 3 === 0 ? '#FFB3CF' : i % 3 === 1 ? '#FFE3A0' : '#FFFFFF'); bcol.push(c.r, c.g, c.b); }
+      }
+      var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(wire.splice(0), 3));
+      scene.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x7A6A5A, transparent: true, opacity: .55 })));
+    }
+    swag(A, B, .55, 26); swag(B, T, .45, 12);
+    var bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bcol, 3));
+    deco.stringBulbs = new THREE.PointsMaterial({ size: .32, vertexColors: true, map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    scene.add(new THREE.Points(bg, deco.stringBulbs));
+    deco.anims.push(function (now) { deco.stringBulbs.opacity = (.75 + .25 * (deco.nightK || 0)) * (.88 + Math.sin(now * .004) * .12); });
+
+    // pink petals drifting down around the N + A tree
+    var petalMats = ['#F7BBD0', '#FAD3E1', '#FFFFFF', '#F4A6C6'].map(function (c) { return new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: .95 }); });
+    var pg = new THREE.PlaneGeometry(.13, .17), petals = [];
+    function drop(pt, first) { var a = R() * Math.PI * 2, r = R() * 4.2; pt.x = 8.2 + Math.cos(a) * r; pt.z = -43.5 + Math.sin(a) * r; pt.y = first ? R() * 7.5 : 6 + R() * 2; pt.v = .35 + R() * .35; pt.ph = R() * 6; }
+    for (var k = 0; k < 70; k++) { var m = new THREE.Mesh(pg, petalMats[k % 4]), pt = { m: m }; drop(pt, true); scene.add(m); petals.push(pt); }
+    deco.anims.push(function (now, dt) {
+      petals.forEach(function (pt) {
+        pt.y -= pt.v * Math.min(dt, .1); if (pt.y < .05) drop(pt, false);
+        var t = now * .001 + pt.ph; pt.m.position.set(pt.x + Math.sin(t * 1.3) * .5, pt.y, pt.z + Math.cos(t) * .4);
+        pt.m.rotation.set(t * 1.7, t * 1.1, t * .6);
+      });
+    });
+
+    // small glowing lamps along the path edge, kept clear of the name signs
+    deco.pathLamps = [];
+    var lampPost = new THREE.MeshLambertMaterial({ color: 0x9C8A74 });
+    for (var u = .04, n = 0; u < .95; u += .045, n++) {
+      var p = path.getPointAt(u), t = path.getTangentAt(u), sd = n % 2 ? 1 : -1, lx = p.x - t.z * sd * 1.75, lz = p.z + t.x * sd * 1.75, ok = true;
+      plants.forEach(function (o) { if (Math.hypot(o.sign.position.x - lx, o.sign.position.z - lz) < 1.3 || Math.hypot(o.x - lx, o.z - lz) < 1.6) ok = false; });
+      if (!ok) { sd = -sd; lx = p.x - t.z * sd * 1.75; lz = p.z + t.x * sd * 1.75; ok = true; plants.forEach(function (o) { if (Math.hypot(o.sign.position.x - lx, o.sign.position.z - lz) < 1.3 || Math.hypot(o.x - lx, o.z - lz) < 1.6) ok = false; }); }
+      if (!ok || Math.hypot(lx, lz - 34.6) < 3) continue;
+      var y0 = groundH(lx, lz), post = new THREE.Mesh(new THREE.CylinderGeometry(.04, .06, .6, 8), lampPost); post.position.set(lx, y0 + .3, lz); scene.add(post);
+      var ball = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 10), new THREE.MeshBasicMaterial({ color: 0xFFE7B0 })); ball.position.set(lx, y0 + .68, lz); scene.add(ball);
+      var hal = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xFFC87A, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); hal.scale.set(1.4, 1.4, 1); hal.position.copy(ball.position); scene.add(hal);
+      deco.pathLamps.push({ ball: ball, hal: hal });
+    }
+  })();
+
   (function () {
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ringPos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(ringCol, 3));
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: .32, vertexColors: true, map: flowerDot, transparent: true, alphaTest: .5 })));
@@ -1819,7 +1873,9 @@ body.at-intro .stick { display: none; }
     clouds.forEach(function (c) { c.material && c.material.color.copy(plantTint).multiplyScalar(1 - night * .5); }); sunSprite.material.opacity = 1 - night * .6;
     stars.material.opacity = night; flies.material.opacity = Math.max(night, smooth(.56, .74, TT) * .85); // fireflies come out at golden hour
     skyU.day.value = 1 - night * .85;
-    deco.lanternVis = smooth(.8, .95, TT);
+    deco.lanternVis = smooth(.8, .95, TT); deco.nightK = night;
+    if (deco.stringBulbs) deco.stringBulbs.size = .26 + Math.max(night, smooth(.6, .8, TT)) * .3;
+    (deco.pathLamps || []).forEach(function (l) { var g = Math.max(night, smooth(.62, .82, TT) * .6); l.hal.material.opacity = g * .9; l.ball.material.color.setRGB(.85 + .15 * g, .8 + .1 * g, .62 + .08 * g); });
     if (deco.bulbMat) { deco.bulbMat.size = .2 + night * .28; deco.bulbMat.opacity = .75 + night * .25; }
     if (deco.treeHearts) deco.treeHearts.size = .3 + Math.max(night, smooth(.6, .8, TT)) * .3;
     if (deco.treeLights) deco.treeLights.size = .2 + night * .35;
