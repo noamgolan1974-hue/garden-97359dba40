@@ -1678,6 +1678,43 @@ body.at-intro .stick { display: none; }
   sunSprite.scale.set(150, 150, 1); scene.add(sunSprite);
   var sunCore = new THREE.Mesh(new THREE.CircleGeometry(24, 40), new THREE.MeshBasicMaterial({ map: deco.sunTex, transparent: true, fog: false, depthWrite: false })); scene.add(sunCore);
 
+  /* ================= paper sky lanterns, rising once it is dark ================= */
+  deco.lanternVis = 0; deco.skyLanterns = [];
+  (function () {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 160; var x = c.getContext('2d');
+    var halo = x.createRadialGradient(64, 92, 4, 64, 92, 64); halo.addColorStop(0, 'rgba(255,190,90,.55)'); halo.addColorStop(1, 'rgba(255,150,60,0)');
+    x.fillStyle = halo; x.fillRect(0, 0, 128, 160);
+    var body = x.createLinearGradient(0, 40, 0, 124); body.addColorStop(0, '#E8743B'); body.addColorStop(.55, '#FFB25A'); body.addColorStop(1, '#FFF1B8');
+    x.fillStyle = body; x.beginPath(); x.moveTo(40, 42); x.quadraticCurveTo(64, 32, 88, 42); x.lineTo(82, 122); x.quadraticCurveTo(64, 128, 46, 122); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(160,70,30,.35)'; x.lineWidth = 1.5; [52, 64, 76].forEach(function (lx) { x.beginPath(); x.moveTo(lx, 39); x.lineTo(lx + (lx - 64) * -.15, 124); x.stroke(); });
+    var flame = x.createRadialGradient(64, 118, 1, 64, 118, 10); flame.addColorStop(0, '#FFFFFF'); flame.addColorStop(1, 'rgba(255,240,180,0)');
+    x.fillStyle = flame; x.beginPath(); x.arc(64, 118, 10, 0, 7); x.fill();
+    var tex = canvasTex(c);
+    function respawn(L, nearEnd) {
+      var a = R() * Math.PI * 2, r = nearEnd ? R() * 7 : 6 + R() * 46;
+      L.x = nearEnd ? Math.cos(a) * r : Math.cos(a) * r; L.z = nearEnd ? -40 + Math.sin(a) * r : Math.sin(a) * r;
+      L.y = nearEnd ? 1 + R() * 2 : R() * 3; L.v = (nearEnd ? 1.1 : .55) + R() * .6; L.ph = R() * 6; L.wave = !!nearEnd;
+    }
+    for (var k = 0; k < 70; k++) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }));
+      var sc = 1.6 + R() * 1.4; sp.scale.set(sc * .8, sc, 1); sp.visible = false; scene.add(sp);
+      var L = { s: sp }; respawn(L, false); L.y = R() * 58; deco.skyLanterns.push(L);
+    }
+    deco.releaseLanterns = function (n) { deco.skyLanterns.slice(0, n).forEach(function (L) { respawn(L, true); }); };
+    deco.anims.push(function (now, dt) {
+      var vis = deco.lanternVis;
+      deco.skyLanterns.forEach(function (L) {
+        if (vis < .01 && !L.wave) { L.s.visible = false; return; }
+        L.y += L.v * Math.min(dt, .1);
+        if (L.y > 62) { if (L.wave) L.wave = false; respawn(L, false); }
+        var t = now * .0004 + L.ph;
+        L.s.position.set(L.x + Math.sin(t) * 1.2, L.y, L.z + Math.cos(t * .8) * 1.2);
+        var flick = .85 + Math.sin(now * .012 + L.ph * 5) * .08, fade = Math.min(1, L.y / 3) * (1 - smooth(44, 62, L.y));
+        L.s.material.opacity = (L.wave ? Math.max(vis, .9) : vis) * fade * flick; L.s.visible = L.s.material.opacity > .01;
+      });
+    });
+  })();
+
   /* ================= time of day ================= */
   var KEYS = [
     [0, ['#F6A9BE', '#FFD3B0', '#FFE7C4'], '#FFB347', .75],
@@ -1709,8 +1746,10 @@ body.at-intro .stick { display: none; }
     var sp = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)).multiplyScalar(420);
     sunSprite.position.copy(sp); sunCore.position.copy(sp); sunCore.lookAt(0, 0, 0);
     sunCore.material.color.setRGB(1, 1, 1).lerp(new THREE.Color('#F4EBC8'), night); if (deco.rainbow) deco.rainbow.material.opacity = .9 * (1 - night);
-    clouds.forEach(function (c) { c.material && c.material.color.copy(plantTint); }); sunSprite.material.opacity = 1 - night * .6;
-    stars.material.opacity = night; flies.material.opacity = Math.max(night, smooth(.56, .74, TT) * .85); // fireflies come out at golden hour skyU.day.value = 1 - night * .85;
+    clouds.forEach(function (c) { c.material && c.material.color.copy(plantTint).multiplyScalar(1 - night * .5); }); sunSprite.material.opacity = 1 - night * .6;
+    stars.material.opacity = night; flies.material.opacity = Math.max(night, smooth(.56, .74, TT) * .85); // fireflies come out at golden hour
+    skyU.day.value = 1 - night * .85;
+    deco.lanternVis = smooth(.8, .95, TT);
     if (deco.bulbMat) { deco.bulbMat.size = .2 + night * .28; deco.bulbMat.opacity = .75 + night * .25; }
     if (deco.treeHearts) deco.treeHearts.size = .3 + Math.max(night, smooth(.6, .8, TT)) * .3;
     if (deco.treeLights) deco.treeLights.size = .2 + night * .35;
@@ -1865,6 +1904,11 @@ body.at-intro .stick { display: none; }
     if (!reduce) { burst(o.x, H * .72, o.z, [pig(i), '#FFFFFF', TAGS[i % TAGS.length]], 34); ring(o.x, o.z, pig(i)); setTimeout(function () { ring(o.x, o.z, pig(i)); }, 160); }
   }
   function celebrate() {
+    if (!reduce) {
+      var from = TT, to = Math.max(TT, .96), t0 = performance.now();
+      (function fall() { var u = Math.min(1, (performance.now() - t0) / 2600); setTime(from + (to - from) * u * u * (3 - 2 * u)); if (u < 1) requestAnimationFrame(fall); })();
+      setTimeout(function () { deco.releaseLanterns(36); }, 900);
+    }
     if (!reduce) { burst(0, 5, -42, DATA.map(function (b, k) { return pig(k); }), 90, 1.6); ring(0, -41, '#F48FB1'); setTimeout(function () { ring(0, -41, '#B39DDB'); }, 200); }
   }
 
