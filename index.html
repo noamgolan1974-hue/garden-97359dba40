@@ -1528,7 +1528,9 @@ body.at-intro .stick { display: none; }
     deco.treeHearts = new THREE.PointsMaterial({ size: .35, vertexColors: true, map: canvasTex(radial(64, 'rgba(255,255,255,1)', 'rgba(255,255,255,0)')), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     g.add(new THREE.Points(hg, deco.treeHearts));
     blob(x, z, 3.4);
-    deco.naTree = g; taken.push([x, z, 4]);
+    deco.naTree = g; taken.push([x, z, 4]); deco.treePos = [x, z];
+    deco.treePick = []; g.traverse(function (m) { if (m.isMesh) deco.treePick.push(m); });
+    signPost('לחצי על הלב', x - 2.6, z + 2.2, view.x, view.z, 1.9);
     // the carving is drawn with Karantina: repaint once the fonts are ready
     deco.late.push(function () {
       bx.save(); bx.translate(512, 250); heart(150); bx.fillStyle = '#E3BD8E'; bx.fill(); bx.lineWidth = 14; bx.strokeStyle = '#5A3A26'; bx.stroke(); heart(122); bx.lineWidth = 4; bx.strokeStyle = 'rgba(90,58,38,.45)'; bx.stroke();
@@ -1806,7 +1808,7 @@ body.at-intro .stick { display: none; }
   });
   function endDrag(e) {
     if (!drag) return; canvas.classList.remove('dragging');
-    if (!drag.moved) { var i = pick(e.clientX, e.clientY); if (i === 'fifty') celebrate(); else if (i === 'krembo') openKrembo(); else if (i !== null) openPlant(i); }
+    if (!drag.moved) { var i = pick(e.clientX, e.clientY); if (i === 'fifty') celebrate(); else if (i === 'krembo') openKrembo(); else if (i === 'tree') openTree(); else if (i !== null) openPlant(i); }
     drag = null;
   }
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', function () { drag = null; canvas.classList.remove('dragging'); });
@@ -1814,12 +1816,13 @@ body.at-intro .stick { display: none; }
 
   function pick(cx, cy) {
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
-    var objs = plants.map(function (o) { return o.mesh; }).concat(plants.map(function (o) { return o.sign; }), [fifty], deco.krembo);
+    var objs = plants.map(function (o) { return o.mesh; }).concat(plants.map(function (o) { return o.sign; }), [fifty], deco.krembo, deco.treePick);
     var hits = raycaster.intersectObjects(objs, false);
     for (var k = 0; k < hits.length; k++) {
       var h = hits[k]; if (h.distance > 26) break;
       if (h.object === fifty) return 'fifty';
       if (deco.krembo.indexOf(h.object) > -1) return 'krembo';
+      if (deco.treePick.indexOf(h.object) > -1) return 'tree';
       var i = h.object.userData.i, o = plants[i];
       if (h.object === o.sign) return i;
       var c = o.open ? o.cv.open : o.cv.bud; if (!c || !h.uv) return i;
@@ -1969,16 +1972,30 @@ body.at-intro .stick { display: none; }
     return '<g transform="translate(' + cx + ',0)"><rect x="-40" y="-14" width="80" height="20" rx="4" fill="#F48FB1"/><path d="M-40 -14h80v20h-80z" fill="url(#kf)"/>' +
       '<path d="M-37 -14C-37 -60 -26 -112 0 -112C26 -112 37 -60 37 -14Z" fill="#4A2A1A"/><path d="M-20 -40C-20 -70 -14 -94 -2 -100" stroke="#fff" stroke-opacity=".35" stroke-width="6" fill="none" stroke-linecap="round"/></g>';
   }).join('') + '<defs><pattern id="kf" width="12" height="20" patternUnits="userSpaceOnUse"><rect width="6" height="20" fill="#FFF4F8"/></pattern></defs></svg>';
-  function openKrembo() {
+  function openSpecial(card) {
     if (sheet.open) return; stopTour(); hideHint(); current = -2;
-    sheet.classList.add('special'); sheet.style.setProperty('--c', '#C98B5E');
-    document.getElementById('sheet-title').textContent = KREMBO.title;
-    document.getElementById('sheet-body').innerHTML = '<div class="paper"><div class="text">' + KREMBO.paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div></div>';
-    document.getElementById('specimen').innerHTML = '<div class="badge">' + KREMBO_SVG + '</div><div class="badge-name">קרמבו ×2</div>';
-    if (!reduce && deco.kremboPos) burst(deco.kremboPos[0], 3.2, deco.kremboPos[1], ['#F48FB1', '#FFFFFF', '#F2C14E', '#C98B5E'], 40);
+    sheet.classList.add('special'); sheet.style.setProperty('--c', card.color);
+    document.getElementById('sheet-title').textContent = card.title;
+    document.getElementById('sheet-body').innerHTML = '<div class="paper"><div class="text">' + card.paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div></div>';
+    document.getElementById('specimen').innerHTML = '<div class="badge">' + card.svg + '</div><div class="badge-name">' + card.badge + '</div>';
+    if (!reduce && card.at) burst(card.at[0], card.at[2], card.at[1], card.cols, 40);
     sheet.showModal(); document.getElementById('reading').scrollTop = 0; document.querySelector('.sheet-inner').scrollTop = 0;
     requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('is-in'); }); });
   }
+  function openKrembo() { openSpecial({ title: KREMBO.title, paras: KREMBO.paras, svg: KREMBO_SVG, badge: 'קרמבו ×2', color: '#C98B5E', at: deco.kremboPos && [deco.kremboPos[0], deco.kremboPos[1], 3.2], cols: ['#F48FB1', '#FFFFFF', '#F2C14E', '#C98B5E'] }); }
+  // the letter hidden inside the N + A tree
+  var TREE = {
+    title: 'N + A',
+    paras: [
+      'גוליייייייי מזל טובבבבבבב❤️🎉❤️🎉❤️🎉❤️ אני כלכך שמח שאת היום הולדת 17 שלך את תחגיגי איתי אני הכי מאושר בעולם שזכיתי בך ובחיבוק  הנעים שגורם לי לחזור להיות הילד שהייתי פעם את לא מבינה אפילו כמה אני מתרגש מהיום שלך',
+      'קודם כל אני רוצה לאחל לך את כל הטוב שבעולם שבחיים אבל בחיים  שום דבר לא יפגע בך (עם מישהו פוגע הוא לא קיים) שכל מה שתעשי תצלחי  בחיים האלה שתסיגי את כל החלומות שלך בחיים',
+      'את מרפא בכלכך הרבה דרכים  ואני בכלל לא חשבתי שאני צריך  ריפוי את הדבר הכי תאור בחיים שלי את כל העולם שלי מהרג  שהכרתי אותך ידעתי  שאת האחת שלי וסתכלי אותנו היום וזה רק ההתחלה של מה שקורה בינינו',
+      'שנה הבאה וואי וואי מה מצפה לך ביום הולדת מתכנן כבר מעכשיו רק בשביל שלבת זוג שלי יהיה יום מיוחד כמו שמגיע לה וכמו שאני מרגיש כל יום אני מאחל לך ולי עוד הרבה שנים ביחד',
+      'אני זכיתי  בך את המתנה הכי טובה שקיבלתי כל השנים שאני חיי בהם אני רוצה להגיד לך תודה על הבן שאת ועל הבן אדם שאת הופכת אותי את גרם לחיים שלי להיות שמחים  שוב אני כלכך אוהב אותך את הנסיכה שלי יום הולדת שמח❤️❤️❤️❤️ וזה רק ההתחלה של היום הזה'
+    ]
+  };
+  var TREE_SVG = '<svg viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0 62C-70 18 -62 -52 -26 -58C-10 -60 -2 -48 0 -38C2 -48 10 -60 26 -58C62 -52 70 18 0 62Z" fill="#E3BD8E" stroke="#5A3A26" stroke-width="7"/><text x="0" y="6" text-anchor="middle" font-family="Karantina, serif" font-weight="700" font-size="44" fill="#5A3A26" direction="ltr">N + A</text></svg>';
+  function openTree() { openSpecial({ title: TREE.title, paras: TREE.paras, svg: TREE_SVG, badge: 'חרוט בעץ', color: '#F4A6C6', at: deco.treePos && [deco.treePos[0], deco.treePos[1], 5], cols: ['#F48FB1', '#FFFFFF', '#FFC6DA', '#E3BD8E'] }); }
   function closeSheet() {
     if (!sheet.open) return; sheet.classList.remove('is-in');
     sheet.querySelectorAll('audio, video').forEach(function (a) { a.pause(); });
@@ -2118,7 +2135,7 @@ body.at-intro .stick { display: none; }
     requestAnimationFrame(frame);
   }
   applyCam(); requestAnimationFrame(frame);
-  window.__garden3d = { cam: cam, setTime: setTime, standAt: standAt, plants: plants, openPlant: openPlant, openKrembo: openKrembo, path: path, deco: deco };
+  window.__garden3d = { cam: cam, setTime: setTime, standAt: standAt, plants: plants, openPlant: openPlant, openKrembo: openKrembo, openTree: openTree, path: path, deco: deco };
 })();
 </script>
 </body>
