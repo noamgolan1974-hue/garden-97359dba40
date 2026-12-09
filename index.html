@@ -1599,7 +1599,17 @@ body.at-intro .stick { display: none; }
     mesh.rotation.order = 'YXZ'; mesh.position.set(px, POT - .1, pz); mesh.userData.i = i; scene.add(mesh);
     blob(px, pz, 1.4);
     // the name sign, facing the path
-    var lat = (i % 4 < 2 ? 1 : -1) * 1.7, sx = p.x + nx * 2.1 + t.x * lat, sz = p.z + nz * 2.1 + t.z * lat;
+    // pick a spot for the sign that stays clear of the neighbours' signs
+    var sx, sz; (function () {
+      var best = null;
+      [1.3, -1.3, 0, 2, -2].some(function (lat) {
+        var qx = p.x + nx * 2.1 + t.x * lat, qz = p.z + nz * 2.1 + t.z * lat, gap = 99;
+        for (var k = 0; k < plants.length; k++) gap = Math.min(gap, Math.hypot(plants[k].sign.position.x - qx, plants[k].sign.position.z - qz), Math.hypot(plants[k].x - qx, plants[k].z - qz) + .7);
+        if (!best || gap > best[2]) best = [qx, qz, gap];
+        return gap >= 2.1;
+      });
+      sx = best[0]; sz = best[1];
+    })();
     var post = new THREE.Mesh(new THREE.BoxGeometry(.09, 1.1, .09), new THREE.MeshLambertMaterial({ color: 0xCDB683 })); post.position.set(sx, .55, sz); scene.add(post);
     var sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, .6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, alphaTest: .5 }));
     sign.position.set(sx, 1.12, sz); sign.lookAt(p.x - t.x * 2, 1.12, p.z - t.z * 2); sign.rotation.z += (R() - .5) * .08; sign.userData.i = i; scene.add(sign);
