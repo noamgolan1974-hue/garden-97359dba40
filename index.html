@@ -59,6 +59,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chip:active { transform: scale(.96); }
 .chip svg { width: 20px; height: 20px; flex: none; }
 .chip[aria-pressed="true"] { background: var(--saffron); }
+.np { position: fixed; z-index: 6; left: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 62px); width: 212px; padding: 6px; border-radius: 16px; background: rgba(255,252,244,.92); box-shadow: 0 12px 28px -14px rgba(0,0,0,.55); transition: opacity .3s ease, transform .3s ease, visibility .3s; }
+.np.gone { opacity: 0; visibility: hidden; transform: translateY(-6px); }
+.np-frame { width: 200px; height: 113px; border-radius: 11px; overflow: hidden; background: #000; }
+.np-frame iframe { width: 200px; height: 113px; border: 0; display: block; }
+.np-cap { font-size: 12.5px; text-align: center; padding: 5px 2px 1px; color: #173327; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 699px) { .np { top: calc(max(12px, env(safe-area-inset-top)) + 112px); } }
 .top { top: max(12px, env(safe-area-inset-top)); right: 12px; left: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .title { pointer-events: none; color: #173327; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
 .title h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(30px, 3.6vw, 54px); line-height: .9; }
@@ -259,6 +265,7 @@ body.at-intro .stick { display: none; }
   </div>
   <div class="tools">
     <label class="time"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#F2AE2E"/><g stroke="#F2AE2E" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">שעה בגינה</span><input id="time" type="range" min="0" max="100" value="70"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a8 8 0 1 0 6 13.5A9 9 0 0 1 15 3z" fill="#5B6A9A"/></svg></label>
+    <button class="chip" id="musicbtn" type="button" aria-pressed="false" aria-label="לנגן את השיר אבל את של מאיר ואביתר בנאי"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2-2.45V5.5l11-2v11a2.5 2.5 0 1 1-2-2.45V7.1l-7 1.3z"/></svg><span>אבל את</span></button>
     <button class="chip" id="listbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></svg><span>כל הברכות</span></button>
   </div>
 </div>
@@ -292,6 +299,7 @@ body.at-intro .stick { display: none; }
     <small>באהבה גדולה, מכל מי שמחכה לראות אותך פורחת</small>
   </div>
 </div>
+<div class="np gone" id="np" aria-live="polite"><div class="np-frame" id="npframe"></div><div class="np-cap">🎵 אבל את · מאיר ואביתר בנאי</div></div>
 <div class="howto gone" id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-title">
   <div class="howto-card">
     <h3 id="howto-title">איך מטיילים בגינה?</h3>
@@ -2200,6 +2208,21 @@ body.at-intro .stick { display: none; }
   function numWrap(t) { return esc(t).replace(/(\d+)/g, '<i class="num">$1</i>'); }
   loveEl.querySelector('span').innerHTML = numWrap(LT[0]); loveEl.querySelector('b').innerHTML = numWrap(LT[1]);
   function hideHint() { hint.classList.add('gone'); }
+  // the song plays from the artist's official YouTube video, in a small visible player in the corner
+  var SONG = '7VJ4piwmauA', np = document.getElementById('np'), musicBtn = document.getElementById('musicbtn'), ytFrame = null, musicOn = false;
+  function yt(cmd) { if (ytFrame && ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: cmd, args: [] }), '*'); }
+  function setMusic(on) {
+    musicOn = on; musicBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); np.classList.toggle('gone', !on);
+    if (on && !ytFrame) {
+      ytFrame = document.createElement('iframe');
+      ytFrame.src = 'https://www.youtube-nocookie.com/embed/' + SONG + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0&loop=1&playlist=' + SONG;
+      ytFrame.allow = 'autoplay; encrypted-media; picture-in-picture'; ytFrame.title = 'אבל את · מאיר ואביתר בנאי'; ytFrame.referrerPolicy = 'strict-origin-when-cross-origin';
+      document.getElementById('npframe').appendChild(ytFrame);
+    } else yt(on ? 'playVideo' : 'pauseVideo');
+  }
+  musicBtn.addEventListener('click', function () { setMusic(!musicOn); });
+  // a voice or video blessing gets the stage: the song pauses while it plays
+  sheet.addEventListener('play', function () { if (musicOn) setMusic(false); }, true);
   var HOWTO_KEY = 'guli17-howto', howto = document.getElementById('howto');
   document.getElementById('howto-go').addEventListener('click', function () { howto.classList.add('gone'); try { localStorage.setItem(HOWTO_KEY, '1'); } catch (er) {} enterGarden(); });
   document.getElementById('enter').addEventListener('click', function () {
