@@ -2186,7 +2186,7 @@ body.at-intro .stick { display: none; }
     sheet.showModal(); document.getElementById('reading').scrollTop = 0; document.querySelector('.sheet-inner').scrollTop = 0;
     requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('is-in'); }); });
   }
-  function openKrembo() { openSpecial({ title: KREMBO.title, paras: KREMBO.paras, svg: KREMBO_SVG, badge: 'קרמבו ×2', color: '#C98B5E', at: deco.kremboPos && [deco.kremboPos[0], deco.kremboPos[1], 3.2], cols: ['#F48FB1', '#FFFFFF', '#F2C14E', '#C98B5E'] }); }
+  function openKrembo() { setMusic(true, KREMBO_SONG, KREMBO_LABEL); openSpecial({ title: KREMBO.title, paras: KREMBO.paras, svg: KREMBO_SVG, badge: 'קרמבו ×2', color: '#C98B5E', at: deco.kremboPos && [deco.kremboPos[0], deco.kremboPos[1], 3.2], cols: ['#F48FB1', '#FFFFFF', '#F2C14E', '#C98B5E'] }); }
   // the letter hidden inside the N + A tree
   // the letter inside the tree is stored encrypted; the password unlocks it (see scripts/build.py)
   function sha256(bytes) {
@@ -2282,16 +2282,21 @@ body.at-intro .stick { display: none; }
   // the song plays from the artist's official YouTube video, in a small visible player in the corner
   var SONG = '7VJ4piwmauA', np = document.getElementById('np'), musicBtn = document.getElementById('musicbtn'), ytFrame = null, musicOn = false;
   function yt(cmd) { if (ytFrame && ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: cmd, args: [] }), '*'); }
-  function setMusic(on) {
+  var SONG_LABEL = 'אבל את · מאיר ואביתר בנאי', curSong = null, npCap = np.querySelector('.np-cap');
+  // the krembos have their own song, from the official upload on YouTube
+  var KREMBO_SONG = 'k4bXHdxlrNg', KREMBO_LABEL = 'כשאת בוכה את לא יפה · אריק איינשטיין';
+  function setMusic(on, id, label) {
+    id = id || curSong || SONG; label = label || (id === SONG ? SONG_LABEL : KREMBO_LABEL);
     musicOn = on; musicBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); np.classList.toggle('gone', !on);
-    if (on && !ytFrame) {
-      ytFrame = document.createElement('iframe');
-      ytFrame.src = 'https://www.youtube-nocookie.com/embed/' + SONG + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0&loop=1&playlist=' + SONG;
-      ytFrame.allow = 'autoplay; encrypted-media; picture-in-picture'; ytFrame.title = 'אבל את · מאיר ואביתר בנאי'; ytFrame.referrerPolicy = 'strict-origin-when-cross-origin';
+    if (on && (!ytFrame || curSong !== id)) {
+      if (ytFrame) ytFrame.remove();
+      ytFrame = document.createElement('iframe'); curSong = id; npCap.textContent = '🎵 ' + label;
+      ytFrame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0&loop=1&playlist=' + id;
+      ytFrame.allow = 'autoplay; encrypted-media; picture-in-picture'; ytFrame.title = label; ytFrame.referrerPolicy = 'strict-origin-when-cross-origin';
       document.getElementById('npframe').appendChild(ytFrame);
     } else yt(on ? 'playVideo' : 'pauseVideo');
   }
-  musicBtn.addEventListener('click', function () { setMusic(!musicOn); });
+  musicBtn.addEventListener('click', function () { if (musicOn) setMusic(false); else setMusic(true, SONG, SONG_LABEL); });
   // a voice or video blessing gets the stage: the song pauses while it plays
   sheet.addEventListener('play', function () { if (musicOn) setMusic(false); }, true);
   var HOWTO_KEY = 'guli17-howto', howto = document.getElementById('howto');
