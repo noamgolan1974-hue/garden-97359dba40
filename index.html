@@ -1039,7 +1039,7 @@ body.at-intro .stick { display: none; }
   /* ================= renderer, scene ================= */
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
   var COARSE = matchMedia('(pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, COARSE ? 1.3 : 1.75));
   renderer.outputEncoding = THREE.sRGBEncoding;
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(62, 1, .1, 600);
@@ -1802,7 +1802,7 @@ body.at-intro .stick { display: none; }
       var mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       var img = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); img.position.set(0, .14, .03); cd.add(img);
       var tape = new THREE.Mesh(new THREE.BoxGeometry(.75, .2, .02), new THREE.MeshLambertMaterial({ color: tapes[k % 4], transparent: true, opacity: .8 })); tape.position.set(0, h / 2 + .3, .035); tape.rotation.z = (R() - .5) * .3; cd.add(tape);
-      (function (mat, file) { loader.load('media/photos/' + file, function (tx) { tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4; mat.map = tx; mat.needsUpdate = true; }); })(mat, ph[0]);
+      (function (mat, file) { loader.load('media/photos/' + file.replace('.jpg', '_s.jpg'), function (tx) { tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4; mat.map = tx; mat.needsUpdate = true; }); })(mat, ph[0]);
       put(g, x, z, p.x, p.z); blob(x, z, 1.8);
       [cd, img, tape].forEach(function (m) { m.userData.photo = k; deco.photoPick.push(m); });
       deco.tinted = (deco.tinted || []).concat([img]);
@@ -1826,11 +1826,21 @@ body.at-intro .stick { display: none; }
     svgToCanvas(s, 816, 664).then(function (c) { fifty.material.map = canvasTex(c); fifty.material.needsUpdate = true; });
   })();
 
+  var TEX_W = COARSE ? 400 : 560, TEX_H = Math.round(TEX_W * 1234 / 640);
+  function makeOpen(o) {
+    if (o.mkOpen) return o.mkOpen;
+    o.mkOpen = svgToCanvas(plantSVG(o.i, true), TEX_W, TEX_H).then(function (c) {
+      o.cv.open = c; o.tOpen = canvasTex(c);
+      if (o.open) { o.mesh.material.map = o.tOpen; o.mesh.material.needsUpdate = true; if (o.tBud) { o.tBud.dispose(); o.tBud = null; o.cv.bud = null; } }
+    });
+    return o.mkOpen;
+  }
   function loadTextures() {
     var jobs = [];
+    // phones have little memory: smaller textures, and only the look each plant shows right now (bud or open)
     plants.forEach(function (o) {
-      jobs.push(svgToCanvas(plantSVG(o.i, false), 640, 1234).then(function (c) { o.cv.bud = c; o.tBud = canvasTex(c); }));
-      jobs.push(svgToCanvas(plantSVG(o.i, true), 640, 1234).then(function (c) { o.cv.open = c; o.tOpen = canvasTex(c); }));
+      if (o.open) jobs.push(makeOpen(o));
+      else jobs.push(svgToCanvas(plantSVG(o.i, false), TEX_W, TEX_H).then(function (c) { o.cv.bud = c; o.tBud = canvasTex(c); }));
     });
     return Promise.all(jobs).then(function () {
       plants.forEach(function (o) { o.mesh.material.map = o.open ? o.tOpen : o.tBud; o.mesh.material.needsUpdate = true; });
@@ -2095,7 +2105,7 @@ body.at-intro .stick { display: none; }
   function bloom(i) {
     var o = plants[i]; if (o.open) return;
     o.open = true; o.pop = 1; o.v += .25;
-    if (o.tOpen) { o.mesh.material.map = o.tOpen; o.mesh.material.needsUpdate = true; }
+    if (o.tOpen) { o.mesh.material.map = o.tOpen; o.mesh.material.needsUpdate = true; } else makeOpen(o);
     opened.push(i); save();
     chord(i);
     if (!reduce) { burst(o.x, H * .72, o.z, [pig(i), '#FFFFFF', TAGS[i % TAGS.length]], 34); ring(o.x, o.z, pig(i)); setTimeout(function () { ring(o.x, o.z, pig(i)); }, 160); }
